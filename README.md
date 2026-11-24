@@ -1,10 +1,12 @@
 # Ledger CLI
 
-A command-line application written in Python for managing simple bank accounts: creating accounts, depositing and withdrawing funds, transferring money between users, and viewing transaction history. The core application relies strictly on the Python standard library, while the packages listed in `requirements.txt` are used solely for testing, static type checking, and code formatting.
+A command-line application written in Python for managing bank accounts: creating accounts, depositing and withdrawing funds, transferring money between users, and viewing transaction history. The core application relies strictly on the Python standard library, while the packages listed in `requirements.txt` are used solely for testing, static type checking, and linting. A companion Bash utility (`backup.sh`) is also included for automated timestamped backups with rotation.
 
 ## Requirements
 
-- Python 3.10 or higher (developed and tested on Python 3.14).
+- **Python:** 3.10 or higher (developed and tested on Python 3.14).
+- **Bash:** 4.0 or higher (optional, required only if using `backup.sh`).
+- **ShellCheck:** optional, for static analysis of shell scripts.
 
 ## Installation
 
@@ -21,7 +23,7 @@ A command-line application written in Python for managing simple bank accounts: 
    ```
    *(On Windows: `.venv\Scripts\activate`)*
 
-3. Install development dependencies for testing and code quality checks (the `-r` flag reads the package list from the file):
+3. Install development dependencies for testing and code quality checks:
    ```bash
    pip install -r requirements.txt
    ```
@@ -87,10 +89,22 @@ Withdrew 100.
 Transferred 150 to Bob.
 ```
 
+### Backup data (`backup.sh`)
+Make the script executable once, then pass the target file path (e.g., `accounts.json`):
+```bash
+chmod +x backup.sh
+./backup.sh accounts.json
+```
+Expected output:
+```text
+Backup created successfully!
+```
+This copies the file into a `backups/` directory alongside the source file with a timestamped name (e.g., `backups/accounts-2026-11-24-19-57-00.json`) and automatically rotates older copies, keeping the 5 most recent backups per file.
+
 ## Exit Codes
 
 - `0` — command executed successfully.
-- `1` — business logic or data error (e.g., account not found, insufficient funds, non-positive amount, self-transfer).
+- `1` — business logic, file, or runtime error (e.g., account not found, insufficient funds, non-positive amount, self-transfer, or missing input file in `backup.sh`).
 - `2` — invalid CLI usage or argument parsing error (standard `argparse` exit code, e.g., missing subcommand or non-integer amount).
 
 ## Project Structure
@@ -98,10 +112,11 @@ Transferred 150 to Bob.
 - `account.py` — core domain logic (`Account` class), balance operations, transaction history, and input validation.
 - `storage.py` — serialization/deserialization between `Account` objects and dictionaries, JSON file persistence.
 - `cli.py` — command-line interface built with `argparse`, error handling, and application entry point.
+- `backup.sh` — Bash utility for creating timestamped file backups with automatic 5-file retention.
 - `test_account.py` — unit tests for core account logic and validation edge cases.
 - `test_storage.py` — tests for JSON serialization and atomic file storage.
 - `test_cli.py` — integration tests covering all CLI commands, exit codes, and state persistence.
-- `requirements.txt` — dependencies for testing, type checking, and linting.
+- `requirements.txt` — development dependencies for testing, type checking, and linting.
 
 ## Testing and Quality Checks
 
@@ -115,10 +130,15 @@ Run static type checking:
 mypy account.py storage.py cli.py
 ```
 
-Run linter and formatting checks:
+Run Python linter and formatting checks:
 ```bash
 ruff check .
 ruff format --check .
+```
+
+Run static analysis on the backup script:
+```bash
+shellcheck backup.sh
 ```
 
 ## Architecture & Design
@@ -126,3 +146,4 @@ ruff format --check .
 - **Separation of concerns:** the domain core (`account.py`) is completely decoupled from storage (`storage.py`) and the CLI layer (`cli.py`), making the business logic easy to test and reuse.
 - **Integer-based currency (cents):** all monetary amounts and balances are stored and processed strictly as `int` values to prevent floating-point rounding inaccuracies.
 - **Atomic file writes:** data is first written to a temporary file and then atomically swapped into place via `os.replace`, preventing file corruption if an interruption occurs mid-write.
+- **Defensive shell scripting:** `backup.sh` runs in strict mode (`set -euo pipefail`), safely handles filenames with spaces or dotfiles, and passes `shellcheck` static analysis.
